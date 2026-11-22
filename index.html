@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manager of Robots</title>
+<meta name="description" content="An idle game about running a team of AI agents. Hire robots, give them tools, check their work, and learn how agentic AI actually works.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='8' width='24' height='18' rx='4' fill='%23ffb547'/><rect x='15' y='2' width='2' height='6' fill='%23ffb547'/><circle cx='11.5' cy='17' r='2.5' fill='%2314161a'/><circle cx='20.5' cy='17' r='2.5' fill='%2314161a'/></svg>">
+<style>
+  :root{
+    --bg:#14161a; --panel:#1c1f26; --panel2:#232731; --line:#2e3340;
+    --ink:#e9e6df; --mute:#9096a3; --dim:#5f6572;
+    --amber:#ffb547; --amber2:#ffcf85; --good:#5ad19a; --bad:#ff6b6b; --blue:#7aa7ff;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 18px 60px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:18px;margin-right:auto}
+  .logo svg{width:30px;height:30px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px;min-width:108px}
+  .stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+  .stat .v{font-family:var(--mono);font-size:17px;font-variant-numeric:tabular-nums}
+  .stat.money .v{color:var(--amber)}
+  .grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .panel h2{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--mute);font-weight:600;display:flex;justify-content:space-between;align-items:baseline}
+  .panel h2 span{font-family:var(--mono);text-transform:none;letter-spacing:0;color:var(--dim)}
+  .col{display:flex;flex-direction:column;gap:16px}
+
+  /* queue */
+  .queue{display:flex;flex-wrap:wrap;gap:4px;min-height:22px;margin-bottom:6px}
+  .ticket{width:14px;height:18px;border-radius:3px;background:var(--panel2);border:1px solid #444b5a;position:relative}
+  .ticket::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1px;background:#596072;box-shadow:0 3px 0 #596072,0 6px 0 #596072}
+  .qmeta{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .qfull{color:var(--bad)}
+
+  /* you */
+  .you{display:flex;gap:14px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+  .bigbtn{background:var(--amber);color:#1a1405;border:0;border-radius:10px;padding:11px 16px;font-weight:700;white-space:nowrap;transition:transform .05s}
+  .bigbtn:active{transform:translateY(1px)}
+  .bigbtn:disabled{background:#3a3f4b;color:var(--dim);cursor:not-allowed}
+  .ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:600}
+  .ghost:hover:not(:disabled){border-color:var(--amber);color:var(--amber2)}
+  .ghost:disabled{color:var(--dim);cursor:not-allowed}
+  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;flex:1}
+  .bar i{display:block;height:100%;width:0;background:var(--amber);border-radius:99px}
+  .hint{font-size:13px;color:var(--mute)}
+
+  /* floor */
+  .floor{display:flex;flex-wrap:wrap;gap:6px;min-height:50px}
+  .bot{width:40px;height:44px;border-radius:9px;background:var(--panel2);border:1px solid #3a4050;position:relative;cursor:default;transition:border-color .2s, background .2s}
+  .bot::before{content:"";position:absolute;left:50%;top:-5px;width:2px;height:6px;margin-left:-1px;background:#4b5263}
+  .bot .eyes{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:center;gap:8px}
+  .bot .eyes b{width:6px;height:6px;border-radius:50%;background:var(--dim)}
+  .bot .pb{position:absolute;left:5px;right:5px;bottom:6px;height:4px;border-radius:9px;background:#11131a;overflow:hidden}
+  .bot .pb i{display:block;height:100%;width:0;background:var(--blue)}
+  .bot.idle{cursor:pointer;border-style:dashed}
+  .bot.idle:hover{border-color:var(--amber)}
+  .bot.work .eyes b{background:var(--blue)}
+  .bot.ok{border-color:var(--good)} .bot.ok .eyes b{background:var(--good)}
+  .bot.err{border-color:var(--bad);background:#2c1f24} .bot.err .eyes b{background:var(--bad)}
+  .bot.caught{border-color:var(--amber)} .bot.caught .eyes b{background:var(--amber)}
+  .bot.rev{border-color:#6d5bd0;background:#221f33} .bot.rev .eyes b{background:#a89bff;border-radius:1px;height:3px;margin-top:2px}
+  .more{align-self:center;font-family:var(--mono);color:var(--mute);font-size:13px;padding:0 6px}
+  .floorbar{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:10px}
+  .legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+
+  /* metrics */
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  @media (max-width:560px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .metric{background:var(--panel2);border-radius:10px;padding:8px 10px}
+  .metric .k{font-size:11px;color:var(--mute)}
+  .metric .v{font-family:var(--mono);font-size:15px}
+  .metric .v.good{color:var(--good)} .metric .v.bad{color:var(--bad)}
+
+  /* shop */
+  .item{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:11px 0;border-top:1px solid var(--line)}
+  .item:first-of-type{border-top:0;padding-top:0}
+  .item .name{font-weight:650}
+  .item .name small{font-weight:500;color:var(--mute);font-family:var(--mono);margin-left:6px}
+  .item .desc{grid-column:1/2;font-size:13px;color:var(--mute)}
+  .item .effect{grid-column:1/2;font-size:12px;font-family:var(--mono);color:var(--amber2)}
+  .item button{grid-row:1/4;grid-column:2;align-self:center;min-width:96px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-family:var(--mono);font-size:13px}
+  .item button:hover:not(:disabled){border-color:var(--amber);color:var(--amber2)}
+  .item button:disabled{color:var(--dim);cursor:not-allowed}
+  .item.locked{opacity:.45}
+  .item.maxed button{color:var(--good)}
+
+  /* notebook */
+  .notes{display:flex;flex-direction:column;gap:8px}
+  .note{background:var(--panel2);border-radius:10px;padding:10px 12px;border-left:3px solid var(--amber)}
+  .note h3{margin:0 0 3px;font-size:14px}
+  .note p{margin:0;font-size:13.5px;color:#c9c6bf}
+  .note.lockednote{border-left-color:var(--line);color:var(--dim)}
+  .note.lockednote h3{color:var(--dim);font-weight:500}
+  .log{font-family:var(--mono);font-size:12.5px;color:var(--mute);max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:3px}
+  .log .g{color:var(--good)} .log .r{color:var(--bad)} .log .a{color:var(--amber2)}
+
+  /* toast */
+  .toast{position:fixed;right:18px;bottom:18px;max-width:360px;background:#262a34;border:1px solid var(--amber);border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45);transform:translateY(140%);transition:transform .35s cubic-bezier(.2,.9,.3,1.2);z-index:10}
+  .toast.show{transform:none}
+  .toast .tag{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--amber)}
+  .toast h3{margin:3px 0 4px;font-size:16px}
+  .toast p{margin:0 0 10px;font-size:14px;color:#d6d3cc}
+  footer{margin-top:22px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--dim);font-size:12.5px}
+  footer button{background:none;border:0;color:var(--dim);text-decoration:underline;padding:0}
+  footer button:hover{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="8" width="24" height="18" rx="4" fill="#ffb547"/><rect x="15" y="2" width="2" height="6" fill="#ffb547"/><circle cx="16" cy="2.5" r="2" fill="#ffb547"/><circle cx="11.5" cy="17" r="2.5" fill="#14161a"/><circle cx="20.5" cy="17" r="2.5" fill="#14161a"/></svg>
+      Manager of Robots
+    </div>
+    <div class="stat money"><div class="k">Cash</div><div class="v" id="sMoney">$0</div></div>
+    <div class="stat"><div class="k">Net / sec</div><div class="v" id="sRate">$0</div></div>
+    <div class="stat"><div class="k">Tasks shipped</div><div class="v" id="sDone">0</div></div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <h2>Task inbox <span id="qCount">0 waiting</span></h2>
+        <div class="queue" id="queue"></div>
+        <div class="qmeta"><span id="qRate"></span><span id="qValue"></span></div>
+        <div class="you">
+          <button class="bigbtn" id="btnSelf">Do a task yourself</button>
+          <div class="bar"><i id="selfBar"></i></div>
+        </div>
+        <div class="hint" style="margin-top:8px" id="selfHint">Slow, but you never make mistakes and you work for free.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Robot floor <span id="floorCount">0 agents</span></h2>
+        <div class="floor" id="floor"><div class="hint">No robots yet. Hire your first agent from the shop →</div></div>
+        <div class="floorbar">
+          <button class="ghost" id="btnAssign">Assign a task</button>
+          <span class="hint" id="assignHint">Idle robots wait for you to hand them work. Click one, or use this button.</span>
+        </div>
+        <div class="legend">
+          <span style="--c:var(--blue)">working</span>
+          <span style="--c:var(--good)">shipped</span>
+          <span style="--c:var(--amber)">caught by reviewer</span>
+          <span style="--c:var(--bad)">bad output shipped</span>
+          <span style="--c:#a89bff">reviewer</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>How your team is doing</h2>
+        <div class="metrics">
+          <div class="metric"><div class="k">Error rate</div><div class="v" id="mErr"></div></div>
+          <div class="metric"><div class="k">Errors caught</div><div class="v" id="mCatch"></div></div>
+          <div class="metric"><div class="k">Task time</div><div class="v" id="mTime"></div></div>
+          <div class="metric"><div class="k">Token cost / task</div><div class="v" id="mCost"></div></div>
+        </div>
+        <div class="log" id="log" style="margin-top:12px"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel"><h2>Shop</h2><div id="shop"></div></section>
+      <section class="panel"><h2>Manager's notebook <span id="noteCount"></span></h2><div class="notes" id="notes"></div></section>
+    </div>
+  </div>
+
+  <footer>
+    <span>Progress saves in this browser. Robots keep working while you're away (up to 4 hours).</span>
+    <button id="btnReset">Reset game</button>
+  </footer>
+</div>
+
+<div class="toast" id="toast"><div class="tag">New page in your notebook</div><h3 id="tTitle"></h3><p id="tBody"></p><button class="ghost" id="tClose">Got it</button></div>
+
+<script>
+(() => {
+"use strict";
+
+/* ---------- tuning ---------- */
+const TASK_WORK = 6;          // seconds for a base robot to finish a task
+const SELF_TIME = 2.5;        // seconds for you to finish a task
+const SAVE_KEY = "managerofrobots.v1";
+const MAX_OFFLINE = 4 * 3600;
+
+const MODELS = ["Small model", "Mid-size model", "Large model", "Frontier model"];
+const TOOLS  = ["Web search", "Code runner", "File access", "Browser", "API connectors"];
+
+/* ---------- lessons ---------- */
+const LESSONS = [
+  {id:"start", t:"You are the bottleneck",
+   p:"Every task goes through you, so your output is capped by how fast you can click. That's the problem agents are meant to solve: handing off work you'd otherwise do by hand."},
+  {id:"agent", t:"What an agent actually is",
+   p:"An AI agent is a language model running in a loop. It gets a goal, decides on a step, takes it, looks at the result, and repeats until it thinks it's done. It works in parallel with you, but it isn't you."},
+  {id:"error", t:"Agents make mistakes",
+   p:"Models can produce confident, wrong answers. One error per few tasks doesn't sound like much until you have dozens of agents shipping work nobody checked. Bad output costs more than no output."},
+  {id:"idle", t:"Idle agents earn nothing",
+   p:"Your robots finished and are waiting for you. With a few agents, handing out work yourself is fine. With many, you become the bottleneck again, just one level up."},
+  {id:"orch", t:"Orchestration",
+   p:"An orchestrator is an agent whose job is managing other agents: splitting up work, handing it out, and collecting results. Real multi-agent systems often have one lead agent directing many workers."},
+  {id:"tools", t:"Tool use",
+   p:"A model on its own can only write text. Tools let it search, run code, read files, and call other software. The same model gets much more useful when it can act instead of guessing."},
+  {id:"memory", t:"Context is everything",
+   p:"Agents only know what's in front of them. Giving them better instructions, examples, and memory of past work is often the cheapest way to cut errors. A better brief beats a bigger model surprisingly often."},
+  {id:"review", t:"Verification",
+   p:"A second agent that checks the first one's work catches many errors before they reach a customer. Checking is usually easier than doing, so it's worth the extra tokens."},
+  {id:"model", t:"Bigger models, bigger bills",
+   p:"More capable models can take on harder, more valuable work, but every step costs more tokens. Picking the right model for the job is a real tradeoff, not a default."},
+  {id:"cost", t:"Tokens cost money",
+   p:"Every agent step uses tokens, and tokens are billed. A task that fails or has to be retried still costs what it used. Watch net income, not just revenue."},
+  {id:"manager", t:"Your job changed",
+   p:"You started by doing the work. Now you design the system that does it: who does what, with which tools, and who checks it. That's what managing agents looks like."}
+];
+
+/* ---------- state ---------- */
+const fresh = () => ({
+  money: 0, life: 0, done: 0, badShipped: 0, caught: 0, failedTotal: 0,
+  queue: 3, qAcc: 0, orchAcc: 0,
+  agents: [],            // {p: progress 0..1 or -1 idle, fx: flash timer, fs: flash state}
+  reviewers: 0,
+  lv: {tools:0, memory:0, orch:0, clients:0, model:0},
+  self: -1,              // -1 idle, else progress
+  seen: [], t: Date.now(),
+  hist: []               // recent net income samples
+});
+let S = fresh();
+try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch(e) {}
+S.lv = Object.assign(fresh().lv, S.lv || {});
+
+/* ---------- derived ---------- */
+const speed   = () => Math.pow(1.45, S.lv.tools);
+const errRate = () => 0.30 * Math.pow(0.66, S.lv.memory);
+const catchP  = () => 1 - Math.pow(0.62, S.reviewers);
+const value   = () => 5 * Math.pow(3, S.lv.model);
+const tokCost = () => 0.6 * Math.pow(2.1, S.lv.model);
+const revCost = () => 0.2 * Math.pow(2.1, S.lv.model);
+const arrival = () => 0.6 * Math.pow(1.6, S.lv.clients);
+const qCap    = () => 20 + 15 * S.lv.clients;
+const orchRate= () => S.lv.orch ? Math.pow(2, S.lv.orch - 1) : 0;
+
+/* ---------- shop ---------- */
+const SHOP = [
+  {id:"agent", name:"Hire an agent", lvl:()=>S.agents.length,
+   desc:"A worker robot. Takes a task, works on it, ships the result. Sometimes wrong.",
+   cost:()=>12*Math.pow(1.16,S.agents.length), show:()=>true,
+   effect:()=>`${fmtT(TASK_WORK/speed())} per task · ${pct(errRate())} error rate`,
+   buy:()=>{S.agents.push({p:-1,fx:0,fs:""}); teach("agent");}},
+  {id:"clients", name:"Find more clients", lvl:()=>S.lv.clients, max:8,
+   desc:"More incoming work. Robots with nothing to do earn nothing.",
+   cost:()=>30*Math.pow(2.3,S.lv.clients), show:()=>S.agents.length>=2,
+   effect:()=>`${fmtR(arrival())} → ${fmtR(arrival()*1.6)} tasks/sec`,
+   buy:()=>{S.lv.clients++;}},
+  {id:"orch", name:"Orchestrator", lvl:()=>S.lv.orch, max:6,
+   desc:"A lead agent that hands out tasks to idle robots so you don't have to.",
+   cost:()=>S.lv.orch? 200*Math.pow(3,S.lv.orch) : 120, show:()=>S.agents.length>=3,
+   effect:()=>S.lv.orch? `assigns ${orchRate()} → ${orchRate()*2} tasks/sec` : "assigns 1 task/sec automatically",
+   buy:()=>{S.lv.orch++; teach("orch");}},
+  {id:"tools", name:"Give agents tools", lvl:()=>S.lv.tools, max:TOOLS.length, label:()=>TOOLS[S.lv.tools],
+   desc:"Agents that can act, not just talk, finish faster.",
+   cost:()=>60*Math.pow(3.2,S.lv.tools), show:()=>S.agents.length>=2,
+   effect:()=>`task time ${fmtT(TASK_WORK/speed())} → ${fmtT(TASK_WORK/speed()/1.45)}`,
+   buy:()=>{S.lv.tools++; teach("tools");}},
+  {id:"memory", name:"Better context & memory", lvl:()=>S.lv.memory, max:6,
+   desc:"Clearer instructions, examples, and notes from past work. Fewer mistakes.",
+   cost:()=>90*Math.pow(3,S.lv.memory), show:()=>S.failedTotal>0,
+   effect:()=>`error rate ${pct(errRate())} → ${pct(errRate()*0.66)}`,
+   buy:()=>{S.lv.memory++; teach("memory");}},
+  {id:"rev", name:"Hire a reviewer", lvl:()=>S.reviewers,
+   desc:"Checks finished work. Caught mistakes go back in the inbox instead of to a client.",
+   cost:()=>150*Math.pow(1.75,S.reviewers), show:()=>S.badShipped>=2 && S.agents.length>=3,
+   effect:()=>`catches ${pct(catchP())} → ${pct(1-Math.pow(0.62,S.reviewers+1))} of errors · ${fmtM(revCost())}/check`,
+   buy:()=>{S.reviewers++; teach("review");}},
+  {id:"model", name:"Upgrade the model", lvl:()=>S.lv.model, max:MODELS.length-1, label:()=>MODELS[Math.min(S.lv.model+1,MODELS.length-1)],
+   desc:"Harder, better-paid tasks. Each step burns more tokens.",
+   cost:()=>800*Math.pow(6,S.lv.model), show:()=>S.life>=300,
+   effect:()=>`task value ${fmtM(value())} → ${fmtM(value()*3)} · tokens ${fmtM(tokCost())} → ${fmtM(tokCost()*2.1)}`,
+   buy:()=>{S.lv.model++; teach("model");}}
+];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+function fmt(n){
+  const a = Math.abs(n);
+  if (a < 1000) return (a < 100 ? n.toFixed(2) : n.toFixed(0));
+  const u = ["K","M","B","T","Qa","Qi"]; let i=-1, x=a;
+  while (x >= 1000 && i < u.length-1){ x/=1000; i++; }
+  return (n<0?"-":"") + x.toFixed(x<10?2:x<100?1:0) + u[i];
+}
+const fmtM = n => (n<0?"-$":"$") + fmt(Math.abs(n));
+const fmtR = n => n < 10 ? n.toFixed(2) : fmt(n);
+const fmtT = s => s < 1 ? (s*1000).toFixed(0)+"ms" : s.toFixed(1)+"s";
+const pct = p => (p*100).toFixed(p<0.1?1:0) + "%";
+
+function earn(n){ S.money += n; if (n>0) S.life += n; S.money = Math.max(0, S.money); netWindow += n; }
+
+let pendingLessons = [];
+let dirtyNotes = true, dirtyLog = true;
+function teach(id){
+  if (S.seen.includes(id)) return;
+  S.seen.push(id);
+  const L = LESSONS.find(l=>l.id===id);
+  if (L) pendingLessons.push(L);
+  dirtyNotes = true;
+}
+
+const logLines = [];
+function log(msg, cls){ logLines.unshift({msg,cls}); if (logLines.length>40) logLines.pop(); dirtyLog = true; }
+
+/* ---------- simulation ---------- */
+let netWindow = 0;
+function step(dt, live){
+  // incoming work
+  S.qAcc += arrival()*dt;
+  const n = Math.floor(S.qAcc);
+  if (n>0){ S.qAcc -= n; S.queue = Math.min(qCap(), S.queue + n); }
+
+  // you
+  if (S.self >= 0){
+    S.self += dt / SELF_TIME;
+    if (S.self >= 1){ S.self = -1; S.done++; earn(value()); if (live) log(`You shipped a task  +${fmtM(value())}`, "g"); }
+  }
+
+  // orchestrator
+  if (S.lv.orch){
+    S.orchAcc = Math.min(S.orchAcc + orchRate()*dt, Math.max(1, orchRate()));
+    while (S.orchAcc >= 1 && assignOne()) S.orchAcc -= 1;
+  }
+
+  // agents
+  const sp = speed(), er = errRate(), cp = catchP();
+  let idle = 0;
+  for (const a of S.agents){
+    if (a.fx > 0) a.fx -= dt;
+    if (a.p < 0){ idle++; continue; }
+    a.p += dt * sp / TASK_WORK;
+    if (a.p < 1) continue;
+    a.p = -1;
+    earn(-tokCost());
+    if (Math.random() < er){
+      S.failedTotal++;
+      teach("error");
+      if (S.reviewers && (earn(-revCost()), Math.random() < cp)){
+        S.caught++; S.queue = Math.min(qCap(), S.queue+1); a.fs="caught"; a.fx=0.6;
+      } else {
+        S.badShipped++; earn(-value()*0.6); a.fs="err"; a.fx=0.9;
+        if (live) log(`Bad output reached a client. Refund  -${fmtM(value()*0.6)}`, "r");
+      }
+    } else {
+      if (S.reviewers) earn(-revCost());
+      S.done++; earn(value()); a.fs="ok"; a.fx=0.45;
+    }
+  }
+  if (S.agents.length && idle === S.agents.length && S.queue > 0 && !S.lv.orch) teach("idle");
+  if (S.life > 40 && S.agents.length >= 2) teach("cost");
+  if (S.lv.orch && S.reviewers && S.lv.tools && S.lv.memory) teach("manager");
+}
+
+function assignOne(target){
+  if (S.queue < 1) return false;
+  const a = target || S.agents.find(x => x.p < 0);
+  if (!a || a.p >= 0) return false;
+  S.queue--; a.p = 0; a.fs = ""; a.fx = 0;
+  return true;
+}
+
+/* ---------- offline progress ---------- */
+(function offline(){
+  const away = Math.min(MAX_OFFLINE, (Date.now() - (S.t||Date.now()))/1000);
+  if (away < 30 || !S.agents.length) return;
+  const before = S.money, done0 = S.done;
+  let left = away; while (left > 0){ const d = Math.min(1, left); step(d, false); left -= d; }
+  const mins = Math.round(away/60);
+  log(`While you were away (${mins >= 60 ? (mins/60).toFixed(1)+"h" : mins+"m"}): ${S.done-done0} tasks, net ${fmtM(S.money-before)}`, "a");
+})();
+
+/* ---------- rendering ---------- */
+const MAX_TILES = 72;
+
+function render(){
+  $("sMoney").textContent = fmtM(S.money);
+  $("sDone").textContent = fmt(S.done).replace(/\.00$/,"");
+  const r = $("sRate"); r.textContent = (netRate>=0?"":"") + fmtM(netRate); r.style.color = netRate<0 ? "var(--bad)" : "";
+
+  // queue
+  const q = Math.floor(S.queue), shown = Math.min(q, 60);
+  const qe = $("queue");
+  if (qe.childElementCount !== shown){
+    qe.innerHTML = '<div class="ticket"></div>'.repeat(shown) + (q>60?`<span class="more">+${q-60}</span>`:"");
+  }
+  $("qCount").textContent = `${q} waiting` + (q >= qCap() ? " · inbox full" : "");
+  $("qCount").className = q >= qCap() ? "qfull" : "";
+  $("qRate").textContent = `New tasks: ${fmtR(arrival())}/sec`;
+  $("qValue").textContent = `Each task pays ${fmtM(value())} · ${MODELS[S.lv.model]}`;
+
+  // you
+  $("btnSelf").disabled = S.self >= 0 || S.queue < 1;
+  $("selfBar").style.width = (S.self >= 0 ? S.self*100 : 0) + "%";
+  if (S.agents.length >= 5) $("selfHint").textContent = "You can still pitch in, but your time is better spent on the system.";
+
+  // floor
+  const fl = $("floor");
+  const total = S.agents.length + S.reviewers;
+  $("floorCount").textContent = `${S.agents.length} agent${S.agents.length===1?"":"s"}` + (S.reviewers?` · ${S.reviewers} reviewer${S.reviewers===1?"":"s"}`:"");
+  if (total){
+    const nA = Math.min(S.agents.length, MAX_TILES), nR = Math.min(S.reviewers, Math.max(0, MAX_TILES - nA));
+    const want = nA + nR + ((S.agents.length + S.reviewers) > nA + nR ? 1 : 0);
+    if (fl.childElementCount !== want || fl.dataset.n !== String(total)){
+      let h = "";
+      for (let i=0;i<nA;i++) h += `<div class="bot" data-i="${i}" title="Agent ${i+1}"><div class="eyes"><b></b><b></b></div><div class="pb"><i></i></div></div>`;
+      for (let i=0;i<nR;i++) h += `<div class="bot rev" title="Reviewer"><div class="eyes"><b></b><b></b></div></div>`;
+      if (total > nA+nR) h += `<span class="more">+${total-nA-nR} more</span>`;
+      fl.innerHTML = h; fl.dataset.n = String(total);
+    }
+    const tiles = fl.children;
+    for (let i=0;i<nA;i++){
+      const a = S.agents[i], el = tiles[i];
+      const cls = a.fx > 0 ? a.fs : (a.p >= 0 ? "work" : "idle");
+      if (el.dataset.c !== cls){ el.className = "bot " + cls; el.dataset.c = cls; }
+      el.lastChild.firstChild.style.width = (a.p >= 0 ? a.p*100 : 0) + "%";
+    }
+  }
+  const idle = S.agents.filter(a=>a.p<0).length;
+  $("btnAssign").disabled = !idle || S.queue < 1;
+  $("btnAssign").style.display = S.agents.length ? "" : "none";
+  $("assignHint").textContent = !S.agents.length ? "" :
+    S.lv.orch ? `Orchestrator assigning ${orchRate()} task${orchRate()===1?"":"s"}/sec · ${idle} idle` :
+    `${idle} idle. Idle robots wait for you to hand them work. Click one, or use this button.`;
+
+  // metrics
+  $("mErr").textContent = pct(errRate());
+  $("mCatch").textContent = S.reviewers ? pct(catchP()) : "none";
+  $("mCatch").className = "v " + (S.reviewers ? "good" : (S.badShipped ? "bad" : ""));
+  $("mTime").textContent = fmtT(TASK_WORK/speed());
+  $("mCost").textContent = fmtM(tokCost() + (S.reviewers ? revCost() : 0));
+
+  renderShop();
+  if (dirtyNotes) renderNotes();
+  if (dirtyLog) renderLog();
+  if (!toastOpen && pendingLessons.length) showToast(pendingLessons.shift());
+}
+
+function renderShop(){
+  const box = $("shop");
+  if (!box.childElementCount){
+    box.innerHTML = SHOP.map(it => `<div class="item" id="it-${it.id}">
+      <div class="name"></div><div class="desc">${it.desc}</div><div class="effect"></div><button></button></div>`).join("");
+    SHOP.forEach(it => { $("it-"+it.id).querySelector("button").onclick = () => buy(it); });
+  }
+  for (const it of SHOP){
+    const el = $("it-"+it.id);
+    const visible = it.show() || it.lvl() > 0;
+    el.style.display = visible ? "" : "none";
+    if (!visible) continue;
+    const maxed = it.max !== undefined && it.lvl() >= it.max;
+    const c = it.cost();
+    el.className = "item" + (maxed ? " maxed" : "");
+    el.querySelector(".name").innerHTML = it.name + `<small>${it.label && !maxed ? it.label() : (it.lvl() ? "×"+it.lvl() : "")}</small>`;
+    el.querySelector(".effect").textContent = maxed ? "maxed out" : it.effect();
+    const b = el.querySelector("button");
+    b.textContent = maxed ? "done" : fmtM(c);
+    b.disabled = maxed || S.money < c;
+  }
+}
+
+function renderNotes(){
+  dirtyNotes = false;
+  $("noteCount").textContent = `${S.seen.filter(id=>LESSONS.some(l=>l.id===id)).length} / ${LESSONS.length}`;
+  $("notes").innerHTML = LESSONS.map(L => S.seen.includes(L.id)
+    ? `<div class="note"><h3>${L.t}</h3><p>${L.p}</p></div>`
+    : `<div class="note lockednote"><h3>??? Keep managing to unlock</h3></div>`).join("");
+}
+function renderLog(){
+  dirtyLog = false;
+  $("log").innerHTML = logLines.map(l => `<div class="${l.cls||""}">${l.msg}</div>`).join("");
+}
+
+let toastOpen = false;
+function showToast(L){
+  toastOpen = true;
+  $("tTitle").textContent = L.t; $("tBody").textContent = L.p;
+  $("toast").classList.add("show");
+}
+$("tClose").onclick = () => { $("toast").classList.remove("show"); setTimeout(()=>{toastOpen=false;}, 350); };
+
+/* ---------- input ---------- */
+function buy(it){
+  const c = it.cost();
+  if (S.money < c || (it.max !== undefined && it.lvl() >= it.max)) return;
+  S.money -= c; it.buy();
+  log(`Bought: ${it.name}${it.label ? " ("+(it.id==="model"?MODELS[S.lv.model]:TOOLS[S.lv.tools-1])+")" : ""}`, "a");
+  render(); save();
+}
+$("btnSelf").onclick = () => { if (S.self < 0 && S.queue >= 1){ S.queue--; S.self = 0; teach("start"); } };
+$("btnAssign").onclick = () => assignOne();
+$("floor").addEventListener("click", e => {
+  const el = e.target.closest(".bot[data-i]"); if (!el) return;
+  assignOne(S.agents[+el.dataset.i]);
+});
+let resetArmed = 0;
+$("btnReset").onclick = () => {
+  if (Date.now() - resetArmed < 3000){ S = fresh(); logLines.length = 0; $("shop").innerHTML=""; dirtyNotes = dirtyLog = true; save(); render(); $("btnReset").textContent = "Reset game"; resetArmed = 0; return; }
+  resetArmed = Date.now(); $("btnReset").textContent = "Click again to wipe everything";
+  setTimeout(()=>{ if (resetArmed && Date.now()-resetArmed >= 3000) $("btnReset").textContent = "Reset game"; }, 3100);
+};
+
+/* ---------- loop ---------- */
+function save(){ S.t = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e) {} }
+let netRate = 0, last = performance.now(), acc = 0, rateClock = 0;
+function frame(now){
+  const dt = Math.min(1, (now - last)/1000); last = now;
+  step(dt, true);
+  rateClock += dt;
+  if (rateClock >= 1){ S.hist.push(netWindow/rateClock); if (S.hist.length>8) S.hist.shift(); netRate = S.hist.reduce((a,b)=>a+b,0)/S.hist.length; netWindow = 0; rateClock = 0; }
+  acc += dt; if (acc > 0.08){ render(); acc = 0; }
+  requestAnimationFrame(frame);
+}
+// keep simulating in background tabs
+setInterval(() => { if (document.hidden){ const now = performance.now(); const dt = Math.min(5,(now-last)/1000); last = now; step(dt, false); } }, 1000);
+setInterval(save, 5000);
+addEventListener("beforeunload", save);
+document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+
+if (!S.seen.length) log("Welcome, manager. Tasks are piling up in your inbox.", "a");
+render();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
