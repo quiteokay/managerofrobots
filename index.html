@@ -9,14 +9,18 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="robots">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='9' width='20' height='16' rx='5' fill='%23F2A65A' stroke='%233a2a22' stroke-width='2'/><path d='M16 9V4' stroke='%233a2a22' stroke-width='2'/><circle cx='16' cy='3.5' r='2' fill='%23E8604C'/><circle cx='12.5' cy='17' r='2' fill='%233a2a22'/><circle cx='19.5' cy='17' r='2' fill='%233a2a22'/></svg>">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <canvas id="c" aria-label="A small town of robots going about their day"></canvas>
   <div id="top">
     <div id="title"><b>manager of robots</b><span id="count"></span></div>
-    <button id="plans" aria-label="What the robots are building"></button>
+    <div id="right">
+      <button id="plans" aria-label="What the robots are building"></button>
+      <button id="skip" aria-label="Skip ahead in time" title="Skip ahead">&#9193;</button>
+    </div>
   </div>
+  <button id="peek" hidden><span id="peekTxt"></span> &middot; <u>back to now</u></button>
   <div id="card" hidden>
     <canvas id="cardPic" width="200" height="150" aria-hidden="true"></canvas>
     <h2 id="cardTitle"></h2>
@@ -24,6 +28,6 @@
     <div class="btns"><button id="cardOk">ok</button></div>
   </div>
   <div id="toast" aria-live="polite"></div>
-  <script type="module" src="js/main.js?v=1"></script>
+  <script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

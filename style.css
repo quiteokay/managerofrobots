@@ -7,8 +7,8 @@ canvas#c:active { cursor: grabbing; }
 button { font: inherit; color: inherit; cursor: pointer; }
 
 #top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 0; pointer-events: none; }
-#title, #plans { pointer-events: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 rgba(58,42,34,.25); }
-#title { padding: 5px 12px 6px; line-height: 1.05; }
+#title, #plans, #skip { pointer-events: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 rgba(58,42,34,.25); }
+#title { padding: 5px 12px 6px; line-height: 1.05; white-space: nowrap; }
 #title b { display: block; font-size: 19px; font-weight: 400; }
 #title span { font-size: 15px; opacity: .7; }
 #plans { padding: 7px 14px; font-size: 16px; max-width: 58vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -17,6 +17,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #card { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 24px)); transform: translate(-50%, 16px); opacity: 0; transition: transform .2s, opacity .2s;
   background: var(--paper); border: 2.5px solid var(--ink); border-radius: 20px; padding: 14px 16px 12px; box-shadow: 0 6px 0 rgba(58,42,34,.22); max-height: 70vh; overflow: auto; }
 #card.on { transform: translate(-50%, 0); opacity: 1; }
+#cardPic[hidden] { display: none; }
 #cardPic { display: block; width: 100%; max-width: 200px; height: auto; margin: 0 auto 6px; border: 2px solid var(--ink); border-radius: 14px; }
 #card h2 { margin: 0 0 4px; font-size: 26px; font-weight: 400; text-align: center; }
 #card h3 { margin: 12px 0 4px; font-size: 18px; font-weight: 400; }
@@ -38,3 +39,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px); max-width: min(520px, calc(100vw - 24px)); background: rgba(255,246,230,.94); border: 2px solid var(--ink); border-radius: 14px; padding: 6px 14px; font-size: 17px; text-align: center; opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 #card:not([hidden]) ~ #toast { opacity: 0; }
+
+#right { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+#skip { padding: 6px 10px 7px; font-size: 16px; line-height: 1; }
+#skip:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(58,42,34,.25); }
+#peek { position: fixed; left: 50%; top: calc(72px + env(safe-area-inset-top)); transform: translateX(-50%); background: #f2c14e; border: 2px solid var(--ink); border-radius: 14px; padding: 4px 14px; font-size: 16px; box-shadow: 0 3px 0 rgba(58,42,34,.25); white-space: nowrap; }
+.skipbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.skipbtns button { flex: 1; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 6px 10px; font-size: 18px; box-shadow: 0 3px 0 rgba(58,42,34,.25); }
+.skipbtns button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(58,42,34,.25); }
+.skipbtns .back { flex-basis: 100%; background: #f2c14e; }
+@media (max-width: 480px) { #plans { max-width: calc(100vw - 236px); font-size: 15px; padding: 7px 10px; } #title b { font-size: 17px; } }

@@ -12,18 +12,25 @@ try { const raw = localStorage.getItem(KEY); if (raw) W = JSON.parse(raw); } cat
 const fresh = !W;
 if (!W) W = S.newWorld(Date.now());
 
-function save() { W.last = Date.now(); try { localStorage.setItem(KEY, S.serialize(W)); } catch (e) {} }
+// Peeking ahead runs a copy of the colony on a shifted clock; the real one is set aside untouched.
+let offset = 0, real = null;
+const clock = () => Date.now() + offset;
+
+function save() { if (real) return; W.last = clock(); try { localStorage.setItem(KEY, S.serialize(W)); } catch (e) {} }
 
 function catchUp(onLoad) {
-  const now = Date.now(), gap = now - (W.last || now);
+  const now = clock(), gap = now - (W.last || now);
   if (gap < 8000) return;
   const res = S.fastForward(W, W.last, now);
-  // everyone forgets what they were doing and starts over near home
+  scatter();
+  if (gap > 5 * 60e3) awaySummary(gap, res);
+}
+// everyone forgets what they were doing and starts over near home
+function scatter() {
   for (const r of W.robots) {
     const h = W.buildings.find(b => b.id === r.home) || W.buildings[0];
     r.plan = null; r.x = h.x + h.w / 2 + (Math.random() - 0.5) * 30; r.chargeAt = null;
   }
-  if (gap > 5 * 60e3) awaySummary(gap, res);
 }
 
 /* ---------- view ---------- */
@@ -97,7 +104,7 @@ function tap(sx, sy) {
 
 /* ---------- cards (read only) ---------- */
 let sel = null, cardTimer = null;
-const ago = (t) => { const s = (Date.now() - t) / 1000; if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' minutes ago'; if (s < 129600) return Math.round(s / 3600) + ' hours ago'; return Math.round(s / 86400) + ' days ago'; };
+const ago = (t) => { const s = (clock() - t) / 1000; if (s < 90) return 'just now'; if (s < 5400) return Math.round(s / 60) + ' minutes ago'; if (s < 129600) return Math.round(s / 3600) + ' hours ago'; return Math.round(s / 86400) + ' days ago'; };
 const list = (a) => a.length <= 1 ? (a[0] || 'someone') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -141,6 +148,46 @@ function closeCard() { sel = null; clearInterval(cardTimer); $('card').classList
 $('cardOk').onclick = closeCard;
 
 // what's going on, in one pill and one card
+/* ---------- peeking into the future ---------- */
+$('skip').onclick = () => {
+  sel = null; clearInterval(cardTimer);
+  $('cardPic').hidden = true; $('cardTitle').textContent = 'Skip ahead';
+  const ahead = Math.round(offset / 86400e3);
+  $('cardBody').innerHTML = `<p>See what the robots will have built by then.${real ? '' : ' Your real colony keeps going at its own pace.'}</p>
+    ${real ? `<p class="small">You're looking ${ahead} day${ahead === 1 ? '' : 's'} ahead.</p>` : ''}
+    <div class="skipbtns"><button data-d="1">+1 day</button><button data-d="20">+20 days</button>${real ? '<button data-back="1" class="back">back to now</button>' : ''}</div>`;
+  $('cardBody').querySelectorAll('button').forEach(b => b.onclick = () => b.dataset.back ? backToNow() : peek(+b.dataset.d));
+  openCard();
+};
+$('peek').onclick = () => backToNow();
+
+function peek(days) {
+  closeCard();
+  if (!real) { save(); real = W; W = JSON.parse(S.serialize(real)); }
+  const from = clock(), before = { n: W.robots.length, b: W.buildings.length };
+  offset += days * 86400e3;
+  S.fastForward(W, from, clock());
+  W.last = clock();
+  scatter(); settle();
+  const ahead = Math.round(offset / 86400e3);
+  $('peekTxt').textContent = `${ahead} day${ahead === 1 ? '' : 's'} from now`;
+  $('peek').hidden = false;
+  const nr = W.robots.length - before.n, nb = W.buildings.length - before.b;
+  toast(`${days === 1 ? 'One day' : days + ' days'} later: ${nr ? `${nr} new robot${nr > 1 ? 's' : ''}, ` : ''}${nb} new thing${nb === 1 ? '' : 's'} built.`, 6000, true);
+}
+function backToNow() {
+  closeCard();
+  if (!real) return;
+  W = real; real = null; offset = 0;
+  catchUp(false); settle();
+  $('peek').hidden = true;
+  toast('Back to now.', 3000, true);
+}
+function settle() {
+  seenEvents = W.events.length; sel = null;
+  const [a, b] = S.span(W); cam.cx = (a + b) / 2; cam.tourX = null; cam.manualUntil = 0;
+}
+
 $('plans').onclick = () => {
   sel = null; clearInterval(cardTimer);
   $('cardPic').hidden = true; $('cardTitle').textContent = 'What the robots are up to';
@@ -152,11 +199,16 @@ $('plans').onclick = () => {
 
 /* ---------- little notes at the bottom ---------- */
 let seenEvents = W.events.length, toastQ = [], toastOn = false;
-function toast(txt, ms = 7000) { toastQ.push([txt, ms]); if (!toastOn) nextToast(); }
+let toastGen = 0;
+function toast(txt, ms = 7000, now = false) {
+  if (now) { toastQ.length = 0; toastGen++; toastOn = false; }
+  toastQ.push([txt, ms]); if (!toastOn) nextToast();
+}
 function nextToast() {
   const n = toastQ.shift(); if (!n) { toastOn = false; return; }
+  const gen = toastGen;
   toastOn = true; const el = $('toast'); el.textContent = n[0]; el.classList.add('on');
-  setTimeout(() => { el.classList.remove('on'); setTimeout(nextToast, 600); }, n[1]);
+  setTimeout(() => { if (gen !== toastGen) return; el.classList.remove('on'); setTimeout(() => { if (gen === toastGen) nextToast(); }, 600); }, n[1]);
 }
 function awaySummary(gap, res) {
   const h = gap / 3600e3, when = h < 1.5 ? Math.round(gap / 60e3) + ' minutes' : h < 36 ? Math.round(h) + ' hours' : Math.round(h / 24) + ' days';
@@ -172,9 +224,10 @@ if (fresh) setTimeout(() => toast('Something fell out of the sky. Just watch.', 
 let last = performance.now(), lastPlan = 0, lastSave = performance.now(), lastWall = Date.now();
 function frame(nowP) {
   const dt = Math.min(0.1, (nowP - last) / 1000); last = nowP;
-  const now = Date.now();
-  if (now - lastWall > 8000) catchUp(false);   // the tab slept
-  lastWall = now;
+  const wall = Date.now();
+  if (wall - lastWall > 8000) catchUp(false);   // the tab slept
+  lastWall = wall;
+  const now = clock();
   if (nowP - lastPlan > 2000) { S.plan(W, now); lastPlan = nowP; }
   for (const r of [...W.robots]) {
     const res = S.step(W, r, dt, now);
@@ -193,7 +246,7 @@ function frame(nowP) {
 }
 let hudAt = 0;
 function hud(now) {
-  if (now - hudAt < 500) return; hudAt = now;
+  if (Date.now() - hudAt < 500) return; hudAt = Date.now();
   const days = Math.floor((now - W.started) / 86400e3) + 1;
   $('count').textContent = `${W.robots.length} robot${W.robots.length === 1 ? '' : 's'} · day ${days}`;
   const p = [...W.projects].sort((a, b) => b.done / b.work - a.done / a.work)[0];
